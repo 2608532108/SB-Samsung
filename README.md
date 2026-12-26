@@ -4,7 +4,7 @@
 
 Galaxy Watch7 更新 One UI 9 Watch 后，直连 OPPO Enco Free4 听歌没了声音。找了一圈，手表里没有切换蓝牙编码的按钮。于是，自己加一个。
 
-[下载 v1.2.0 手表 APK](https://github.com/2608532108/SB-Samsung/releases/download/v1.2.0/SBCHelper-1.2.0.apk) · [安装指南](SBCHelper/使用说明.txt) · [版本说明和校验文件](https://github.com/2608532108/SB-Samsung/releases/tag/v1.2.0)
+[下载 v1.2.0 手表 APK](https://github.com/2608532108/SB-Samsung/raw/refs/heads/main/downloads/SBCHelper-1.2.0.apk) · [安装指南](SBCHelper/使用说明.txt) · [APK 校验文件](downloads/SHA256SUMS.txt)
 
 ![SBC 助手圆屏界面预览，使用模拟设备数据](docs/preview.png)
 
