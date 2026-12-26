@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.watch.sbc.round" android:versionName="1.2.0" android:versionCode="120">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.watch.sbc.round" android:versionName="1.2.1" android:versionCode="121">
     <uses-sdk android:minSdkVersion="32" android:targetSdkVersion="32"/>
     <uses-feature android:name="android.hardware.type.watch" android:required="true"/>
     <uses-feature android:name="android.hardware.bluetooth" android:required="true"/>

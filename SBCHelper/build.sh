@@ -20,6 +20,6 @@ if [[ -z "${KEYSTORE:-}" ]]; then
     export STOREPASS="$(openssl rand -hex 18)"
     keytool -genkeypair -alias watchcodec -keystore "$KEYSTORE" -storepass:env STOREPASS -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=WatchCodec Local Test"
 fi
-"$BT/apksigner" sign --v4-signing-enabled false --ks "$KEYSTORE" --ks-pass env:STOREPASS --out ../SBCHelper-1.2.0.apk "$OUT/aligned.apk"
-"$BT/apksigner" verify --verbose ../SBCHelper-1.2.0.apk
+"$BT/apksigner" sign --v4-signing-enabled false --ks "$KEYSTORE" --ks-pass env:STOREPASS --out ../SBCHelper-1.2.1.apk "$OUT/aligned.apk"
+"$BT/apksigner" verify --verbose ../SBCHelper-1.2.1.apk
 echo "$OUT"

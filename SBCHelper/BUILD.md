@@ -1,6 +1,8 @@
-# SBC Helper 1.2.0
+# SBC Helper 1.2.1
 
 The standalone app uses BLUETOOTH_CONNECT and offers an optional association scoped to the selected headset. The primary request uses the Android 12L optional codec compatibility API. This build targets SDK 32 and is intended for testing on API 35+ watches. Vendors can reject these requests. Runtime availability of the BluetoothA2dp system methods varies. The CLI class is optional and has no exported Android component. It runs only when started manually from an authorized ADB shell.
+
+1.2.1 adds the persistent 「固定 SBC」 path. Before changing anything it reads the per-device default with BluetoothA2dp.isOptionalCodecsEnabled(device), saves that value in app-private SharedPreferences, then writes setOptionalCodecsEnabled(device, OPTIONAL_CODECS_PREF_DISABLED) and asks the current connection to disable optional codecs. 「恢复默认」 writes the saved default back. No service or boot receiver is added. The hidden methods are called through reflection; because the app still targets SDK 32, AOSP's caller-targetSdk compatibility check allows them with BLUETOOTH_CONNECT alone. A vendor Bluetooth stack may still reject them.
 
 ## Build on Linux
 

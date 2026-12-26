@@ -39,7 +39,15 @@ public class Check {
   assert !Session.report(true,"SBC").contains("已确认");
   assert Session.failure(8,null).contains("8");
   assert !Session.failure(4,"failed 01:AA:dc:11:98:32").contains("01:AA");
+  a.denied=false;
+  a.optionalPref=1;
+  assert Session.optionalPreference(a,d)==1;
+  Session.setOptionalPreference(a,d,0);
+  assert a.optionalPref==0;
+  Session.setOptionalPreference(a,d,-1);
+  assert a.optionalPref==-1;
   System.out.println("PASS: independent SBC session, restore, rejection, no report, codec mismatch and error details");
   System.out.println("PASS: model codec availability, change, refusal, and permission tests");
+  System.out.println("PASS: saved optional-codec default can be read and restored");
  }
 }
