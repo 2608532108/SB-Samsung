@@ -5,11 +5,23 @@ import android.bluetooth.BluetoothDevice;
 import java.lang.reflect.Method;
 
 final class Session {
-    // One request to the connected headset. Do not write a persistent Bluetooth preference.
+    static final int PREF_UNKNOWN=-1, PREF_DISABLED=0, PREF_ENABLED=1;
+
+    // One request to the connected headset, for this connection only.
     static void request(BluetoothA2dp proxy, BluetoothDevice device, boolean automatic) throws Exception {
         String name=automatic ? "enableOptionalCodecs" : "disableOptionalCodecs";
         Method method=BluetoothA2dp.class.getMethod(name,BluetoothDevice.class);
         method.invoke(proxy,device);
+    }
+    // The per-device optional-codec default stored by the Bluetooth stack. Android reads it
+    // again whenever the headset connects, so saving it before a change lets us restore it.
+    static int optionalPreference(BluetoothA2dp proxy, BluetoothDevice device) throws Exception {
+        return (Integer)BluetoothA2dp.class.getMethod("isOptionalCodecsEnabled",BluetoothDevice.class).invoke(proxy,device);
+    }
+    // Writes the per-device default. PREF_DISABLED makes Android disable optional codecs
+    // automatically on every future connection (PREF_ENABLED turns that behaviour back on).
+    static void setOptionalPreference(BluetoothA2dp proxy, BluetoothDevice device, int value) throws Exception {
+        BluetoothA2dp.class.getMethod("setOptionalCodecsEnabled",BluetoothDevice.class,int.class).invoke(proxy,device,value);
     }
     static String report(boolean automatic,String result){
         if(automatic) return result==null?"已请求恢复，请重连耳机":"系统已回报 "+result+"，可重连耳机";

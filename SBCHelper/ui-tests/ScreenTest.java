@@ -45,6 +45,45 @@ public class ScreenTest {
    MotionEvent event=MotionEvent.obtain(start,start+offset,action,x,y,0);
    s.dispatchTouchEvent(event);event.recycle();
  }
+ View button(String label){
+   for(int i=0;i<s.list.getChildCount();i++){
+     View v=s.list.getChildAt(i);
+     if(label.equals(v.getContentDescription()))return v;
+   }
+   return null;
+ }
+ @Test public void persist()throws Exception{
+    create(480);
+    Shadows.shadowOf(a.getApplication()).grantPermissions(android.Manifest.permission.BLUETOOTH_CONNECT);
+    Shadows.shadowOf(a.adapter).setEnabled(true);
+    BluetoothA2dp proxy=Shadow.newInstanceOf(BluetoothA2dp.class);
+    a.onServiceConnected(BluetoothProfile.A2DP,proxy);
+    BluetoothDevice headset=a.adapter.getRemoteDevice("00:11:22:33:44:55");
+    Shadows.shadowOf(headset).setName("OPPO Enco Free4");
+    Shadows.shadowOf(proxy).addDevice(headset,BluetoothProfile.STATE_CONNECTED);
+    for(int original : new int[]{Session.PREF_ENABLED, Session.PREF_UNKNOWN}){
+      Session.setOptionalPreference(proxy,headset,original);
+      a.render();layout();
+      View pin=button("固定 SBC");
+      assertNotNull(pin);assertTrue(pin.performClick());assertTrue(a.busy);
+      assertEquals(Session.PREF_DISABLED,Session.optionalPreference(proxy,headset));
+      assertTrue(a.pinned(headset));
+      assertEquals(original,a.pinnedDefault(headset));
+      Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(3700,TimeUnit.MILLISECONDS);
+      assertFalse(a.busy);
+      shot("fixed"+(original==1?"":"-unknown"));
+      s.scrollTo(0,330);shot("fixed-mid"+(original==1?"":"-unknown"));
+      s.scrollTo(0,s.max());shot("fixed-end"+(original==1?"":"-unknown"));s.scrollTo(0,0);
+      View restore=button("恢复默认");
+      assertNotNull(restore);assertTrue(restore.performClick());
+      assertEquals(original,Session.optionalPreference(proxy,headset));
+      assertFalse(a.pinned(headset));
+      Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(3700,TimeUnit.MILLISECONDS);
+      assertFalse(a.busy);
+      assertTrue(a.note.contains("恢复默认"));
+      shot("restored"+(original==1?"":"-unknown"));
+    }
+ }
  @Test public void devices()throws Exception {
     create(480);
     Shadows.shadowOf(a.getApplication()).grantPermissions(android.Manifest.permission.BLUETOOTH_CONNECT);

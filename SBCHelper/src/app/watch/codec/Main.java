@@ -37,6 +37,7 @@ public final class Main extends Activity implements BluetoothProfile.ServiceList
     BluetoothDevice lastDevice;
     String lastCodec;
     int reports;
+    SharedPreferences stored;
     final Runnable refresh=()->{ if(!destroyed && foreground && !busy && !help)render(); };
     final BroadcastReceiver updates=new BroadcastReceiver(){
         @Override public void onReceive(Context context, Intent intent){
@@ -96,6 +97,7 @@ public final class Main extends Activity implements BluetoothProfile.ServiceList
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
         width=getResources().getDisplayMetrics().widthPixels;
+        stored=getSharedPreferences("sbc_defaults",MODE_PRIVATE);
         if(Build.VERSION.SDK_INT<35){
             TextView msg=new TextView(this);
             msg.setGravity(Gravity.CENTER); msg.setText("需要 Android 15 或更高版本的手表");
@@ -222,7 +224,8 @@ public final class Main extends Activity implements BluetoothProfile.ServiceList
         label("让耳机直连手表，调低音量，用手表播放音乐，点「尝试 SBC」。",13,MUTED,false);
         label("等约 4 秒后试听。没有编码回报时，也可以暂停再播放。",13,MUTED,false);
         label("下次连接",16,WHITE,true);
-        label("只影响本次连接。重连后若又无声，可再试一次。要恢复自动选择，点「恢复自动」并重连。",13,MUTED,false);
+        label("「尝试 SBC」和「恢复自动」只影响本次连接。重连后若又无声，可再试一次。",13,MUTED,false);
+        label("想以后重连都用 SBC，点「固定 SBC」。固定前会读取并保存系统当前的默认参数；点「恢复默认」按保存的值还原。",13,MUTED,false);
         label("适用范围",16,WHITE,true);
         label("仅适用于经典蓝牙媒体音频。手机遥控、通话和 LE Audio 不适用。关联耳机是可选操作。",13,MUTED,false);
         action("返回",true,this::goBack);
@@ -251,6 +254,16 @@ public final class Main extends Activity implements BluetoothProfile.ServiceList
         final BluetoothDevice d=chosen;
         action("尝试 SBC",true,()->session(d,false));
         action("恢复自动",false,()->session(d,true));
+        if(pinned(d)){
+            int original=pinnedDefault(d);
+            String originalCodec=stored.getString("codec."+address(d),null);
+            label("已固定 SBC · 重连后自动生效",12,GREEN,false);
+            label("已保存默认 · 可选编码 "+(original==Session.PREF_ENABLED?"开":original==Session.PREF_DISABLED?"关":"未设定")
+                +(originalCodec==null?"":" · "+originalCodec),12,MUTED,false);
+            action("恢复默认",false,()->restoreDefault(d));
+        }else{
+            action("固定 SBC",false,()->pin(d));
+        }
         icon("down",MUTED,Math.round(width*.076f),dp(10));
         if(detail)label(note,13,warning?AMBER:GREEN,false);
         label("设备选项",14,MINT,true);
@@ -259,6 +272,69 @@ public final class Main extends Activity implements BluetoothProfile.ServiceList
     }
     void message(String text,boolean error){
         note=text; warning=error;
+    }
+    String address(BluetoothDevice d){
+        String a=d.getAddress();
+        return a==null?"":a.toUpperCase(java.util.Locale.ROOT);
+    }
+    boolean pinned(BluetoothDevice d){
+        return d!=null && stored.getBoolean("fixed."+address(d),false);
+    }
+    int pinnedDefault(BluetoothDevice d){
+        return d==null?Integer.MIN_VALUE:stored.getInt("default."+address(d),Integer.MIN_VALUE);
+    }
+    void pin(BluetoothDevice d){
+        if(d==null || audio==null || !audio.getConnectedDevices().contains(d)){
+            message("耳机已断开，请重连",true);render();return;
+        }
+        try{
+            int original=Session.optionalPreference(audio,d);   // 设置前读取系统当前的默认参数
+            String originalCodec=null;
+            try{
+                BluetoothCodecStatus st=Codec.read(audio,d);
+                if(st!=null && st.getCodecConfig()!=null)originalCodec=Codec.name(st.getCodecConfig());
+            }catch(Exception ignored){}
+            Session.setOptionalPreference(audio,d,Session.PREF_DISABLED);
+            stored.edit().putInt("default."+address(d),original)
+                .putString("codec."+address(d),originalCodec)
+                .putBoolean("fixed."+address(d),true).apply();
+            session(d,false);
+        }catch(Exception e){
+            message("无法固定 SBC · "+Session.reason(e),true);render();
+        }
+    }
+    void restoreDefault(BluetoothDevice d){
+        int original=pinnedDefault(d);
+        if(original==Integer.MIN_VALUE){message("没有保存的默认设置",true);render();return;}
+        if(audio==null || !audio.getConnectedDevices().contains(d)){
+            message("耳机已断开，请重连",true);render();return;
+        }
+        try{
+            Session.setOptionalPreference(audio,d,original);
+        }catch(Exception e){
+            message("恢复失败 · "+Session.reason(e),true);render();return;
+        }
+        stored.edit().remove("default."+address(d)).remove("codec."+address(d))
+            .remove("fixed."+address(d)).apply();
+        boolean automatic=original!=Session.PREF_DISABLED;
+        int before=reports;
+        lastDevice=null;lastCodec=null;
+        try{Session.request(audio,d,automatic);}
+        catch(Exception e){message("已恢复默认，请重连耳机",false);render();return;}
+        busy=true;
+        waiting("正在恢复默认");
+        main.postDelayed(()->{
+            if(destroyed)return;
+            String result=null;
+            try{
+                BluetoothCodecStatus st=Codec.read(audio,d);
+                if(st!=null && st.getCodecConfig()!=null)result=Codec.name(st.getCodecConfig());
+            }catch(Exception ignored){}
+            if(result==null && reports!=before && d.equals(lastDevice))result=lastCodec;
+            busy=false;
+            message("已恢复默认设置"+(result==null?"":" · 当前 "+result),false);
+            render();
+        },3500);
     }
     void retry(){
         action("重新检测",false,()->{scroll.resetPosition();message("",false);render();});
@@ -361,7 +437,7 @@ public final class Main extends Activity implements BluetoothProfile.ServiceList
             }
             advanced(d,known);
             if(devices.size()>1)action("换一副耳机",false,()->{chosen=null;message("",false);render();});
-            label("SBC 助手  1.2.0",12,MUTED,false);
+            label("SBC 助手  1.2.1",12,MUTED,false);
         }catch(Exception e){startPage("SBC 助手");label("无法读取设备",16,WHITE,true);label(Codec.cause(e).getClass().getSimpleName(),12,AMBER,false);retry();settings();}
         finally{
             if(previous.equals(page) && savedY!=scroll.getScrollY())
